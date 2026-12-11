@@ -60,6 +60,12 @@ public sealed class DuplicateFileScanner : IDuplicateFileScanner
             var byHash = new Dictionary<string, List<FileEntry>>();
             foreach (FileEntry candidate in candidates)
             {
+                // Hashing reads the content, which makes a cloud provider download an online-only file.
+                if (IsCloudOnly(candidate.Path))
+                {
+                    continue;
+                }
+
                 string? hash = await TryComputeHashAsync(candidate.Path, cancellationToken);
                 if (hash is null)
                 {
@@ -82,6 +88,30 @@ public sealed class DuplicateFileScanner : IDuplicateFileScanner
                     yield return new DuplicateGroup(hash, size, files);
                 }
             }
+        }
+    }
+
+    private const FileAttributes RecallOnOpen = (FileAttributes)0x40000;
+    private const FileAttributes RecallOnDataAccess = (FileAttributes)0x400000;
+
+    /// <summary>
+    /// True when the file's content is not on disk. Windows hides the reparse-point flag of cloud placeholders
+    /// from apps that are not cloud-aware, but the offline and recall attributes stay visible.
+    /// </summary>
+    private static bool IsCloudOnly(string path)
+    {
+        try
+        {
+            FileAttributes attributes = File.GetAttributes(path);
+            return (attributes & (FileAttributes.Offline | RecallOnOpen | RecallOnDataAccess)) != 0;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 
