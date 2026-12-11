@@ -79,6 +79,9 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private readonly CleanHistory _history;
 
+    /// <summary>The "a new version is ready" banner. Checks once when the page first appears.</summary>
+    public UpdateBannerViewModel Update { get; }
+
     /// <summary>The "Cleaned over time" columns, oldest first. Empty until something has been cleaned.</summary>
     public ObservableCollection<HistoryBarViewModel> HistoryBars { get; } = [];
 
@@ -186,6 +189,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         ScanVolumeSettings volumeSettings,
         DeveloperModeSettings developerMode,
         CleanHistory history,
+        UpdateBannerViewModel update,
         IDialogService dialogs,
         JunkCleanupViewModel junk,
         DuplicateFinderViewModel duplicates,
@@ -199,6 +203,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         _volumeSettings = volumeSettings;
         _developerMode = developerMode;
         _history = history;
+        Update = update;
         _runner = new DashboardRunner(dialogs);
         ShowHistory(_history.Read());
         Junk = junk;

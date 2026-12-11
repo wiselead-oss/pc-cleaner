@@ -21,6 +21,34 @@
             <VerticalStackLayout Spacing="{StaticResource Space5}">
 
                 <!--
+                  A new version, found by the check made when the app opened. Hidden unless there is one.
+                  "Update and restart" downloads it with a real percentage, then restarts into it.
+                -->
+                <Border Style="{StaticResource ProgressPanel}" IsVisible="{Binding Update.IsVisible}">
+                    <VerticalStackLayout Spacing="{StaticResource Space3}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                <Label Style="{StaticResource RowTitle}" Text="{Binding Update.TitleText}" />
+                                <Label Style="{StaticResource Caption}" Text="{Binding Update.DetailText}" />
+                            </VerticalStackLayout>
+                            <HorizontalStackLayout Grid.Column="1" Spacing="{StaticResource Space2}" VerticalOptions="Center">
+                                <Button Text="Later" Style="{StaticResource InlineButton}" Command="{Binding Update.DismissCommand}" />
+                                <Button Text="Update and restart" Style="{StaticResource PrimaryButton}" Command="{Binding Update.UpdateCommand}" />
+                            </HorizontalStackLayout>
+                        </Grid>
+                        <Border Style="{StaticResource ProgressTrack}" IsVisible="{Binding Update.IsDownloading}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding Update.ProgressFraction, Converter={StaticResource ShareToStarLengthConverter}}" />
+                                    <ColumnDefinition Width="{Binding Update.ProgressRemaining, Converter={StaticResource ShareToStarLengthConverter}}" />
+                                </Grid.ColumnDefinitions>
+                                <BoxView Grid.Column="0" Style="{StaticResource ProgressFill}" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--
                   The capacity readout. Avast and CleanMyMac both open on a circular gauge; this goes the
                   other way and draws the actual drive as one honest bar. The reclaimable slice sits against
                   the free segment because that is where it is about to go.

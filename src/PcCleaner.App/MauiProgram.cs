@@ -86,6 +86,7 @@ public static class MauiProgram
         services.AddSingleton<ISettingsStore, PreferencesSettingsStore>();
         services.AddSingleton<ScanVolumeSettings>();
         services.AddSingleton<CleanHistory>();
+        services.AddSingleton<UpdateBannerViewModel>();
 
         // Platform-specific: where junk lives, how autostart works, how the trash/recycle bin works,
         // and how the OS asks the user to pick a folder.
