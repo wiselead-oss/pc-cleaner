@@ -441,6 +441,33 @@
         <Setter Property="VerticalOptions" Value="Center" />
     </Style>
 
+    <!-- Run progress bar: tools finished out of tools in the run. -->
+    <Style TargetType="Border" x:Key="ProgressTrack">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SunkenDark}}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 5" />
+        <Setter Property="HeightRequest" Value="10" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style TargetType="BoxView" x:Key="ProgressFill">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Signal}, Dark={StaticResource SignalDark}}" />
+    </Style>
+
+    <!-- "Where the space is" chart bars. -->
+    <Style TargetType="Border" x:Key="ChartTrack">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Sunken}, Dark={StaticResource SunkenDark}}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 4" />
+        <Setter Property="HeightRequest" Value="14" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+
+    <Style TargetType="BoxView" x:Key="ChartFill">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Signal}, Dark={StaticResource SignalDark}}" />
+    </Style>
+
     <!-- Determinate step markers. Only used where a fraction is genuinely known — the dashboard's
          "N of 4 tools finished". -->
     <Style TargetType="BoxView" x:Key="StepMarker">

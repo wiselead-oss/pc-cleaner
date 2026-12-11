@@ -67,6 +67,7 @@ public static class AppServices
         services.AddSingleton<IVolumeSource>(sp => new DriveInfoVolumeSource(sp.GetService<IVolumeTraitsProbe>()));
         services.AddSingleton<IVolumeCatalog>(sp => new VolumeCatalog(sp.GetRequiredService<IVolumeSource>()));
         services.AddSingleton<ScanVolumeSettings>();
+        services.AddSingleton<CleanHistory>();
 
         // Cloud Drives and Developer are MAUI-only tools for now. The dashboard composes their view models, so
         // they are registered, but the Linux scanner finds no sync roots and developer mode has no providers.

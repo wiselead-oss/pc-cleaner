@@ -45,6 +45,66 @@ public sealed partial class DashboardViewModel : ObservableObject
     /// <summary>What the last clean did, one line per tool, plus anything that went wrong.</summary>
     public ObservableCollection<string> RunReport { get; } = [];
 
+    /// <summary>The "Where the space is" chart: one bar per tool that has something ticked, largest first.</summary>
+    public ObservableCollection<BreakdownRowViewModel> Breakdown { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasBreakdown { get; set; }
+
+    /// <summary>How far through the run is, 0 to 1: tools finished out of tools in the run.</summary>
+    [ObservableProperty]
+    public partial double ProgressFraction { get; set; }
+
+    [ObservableProperty]
+    public partial double ProgressRemaining { get; set; } = 1;
+
+    /// <summary>"2 of 5" next to the bar.</summary>
+    [ObservableProperty]
+    public partial string ProgressCountText { get; set; } = string.Empty;
+
+    /// <summary>Which tool the run is on, without the count: "Scanning Duplicates".</summary>
+    [ObservableProperty]
+    public partial string ProgressStepText { get; set; } = string.Empty;
+
+    /// <summary>"4.2 GB cleaned" after a run that removed things. Stays until the next run starts.</summary>
+    [ObservableProperty]
+    public partial string CleanedText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool HasCleaned { get; set; }
+
+    /// <summary>"12.6 GB cleaned since PC Cleaner opened". Only counts what runs here cleaned.</summary>
+    [ObservableProperty]
+    public partial string SessionCleanedText { get; set; } = string.Empty;
+
+    private readonly CleanHistory _history;
+
+    /// <summary>The "Cleaned over time" columns, oldest first. Empty until something has been cleaned.</summary>
+    public ObservableCollection<HistoryBarViewModel> HistoryBars { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasHistory { get; set; }
+
+    private void ShowHistory(IReadOnlyList<CleanRecord> records)
+    {
+        long largest = records.Count > 0 ? records.Max(r => r.Bytes) : 1;
+
+        HistoryBars.Clear();
+        foreach (CleanRecord record in records)
+        {
+            double height = Math.Max(4, (double)record.Bytes / largest * HistoryBarViewModel.MaxHeight);
+            HistoryBars.Add(new HistoryBarViewModel(
+                height,
+                record.At.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture),
+                ByteSizeFormatter.Format(record.Bytes)));
+        }
+
+        HasHistory = HistoryBars.Count > 0;
+    }
+
+    private long _bytesAtCleanStart;
+    private long _sessionCleanedBytes;
+
     [ObservableProperty]
     public partial bool HasVolumes { get; set; }
 
@@ -125,6 +185,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         INavigationService navigation,
         ScanVolumeSettings volumeSettings,
         DeveloperModeSettings developerMode,
+        CleanHistory history,
         IDialogService dialogs,
         JunkCleanupViewModel junk,
         DuplicateFinderViewModel duplicates,
@@ -137,7 +198,9 @@ public sealed partial class DashboardViewModel : ObservableObject
         _navigation = navigation;
         _volumeSettings = volumeSettings;
         _developerMode = developerMode;
+        _history = history;
         _runner = new DashboardRunner(dialogs);
+        ShowHistory(_history.Read());
         Junk = junk;
         Duplicates = duplicates;
         LargeFiles = largeFiles;
@@ -192,6 +255,9 @@ public sealed partial class DashboardViewModel : ObservableObject
         IsScanning = true;
         RunReport.Clear();
         HasRunReport = false;
+        HasCleaned = false;
+        _bytesAtCleanStart = 0;
+        SetProgress(0, 0, string.Empty);
         _runCts = new CancellationTokenSource();
         StatusText = "Reading the ticked tools...";
 
@@ -218,12 +284,22 @@ public sealed partial class DashboardViewModel : ObservableObject
 
             HasRunReport = RunReport.Count > 0;
             StatusText = Describe(result, mode);
+
+            if (result.Outcome == DashboardRunOutcome.Cleaned && _bytesAtCleanStart > 0)
+            {
+                _sessionCleanedBytes += _bytesAtCleanStart;
+                CleanedText = $"{ByteSizeFormatter.Format(_bytesAtCleanStart)} cleaned";
+                SessionCleanedText = $"{ByteSizeFormatter.Format(_sessionCleanedBytes)} cleaned since PC Cleaner opened";
+                HasCleaned = true;
+                ShowHistory(_history.Add(DateTimeOffset.UtcNow, _bytesAtCleanStart));
+            }
         }
         finally
         {
             IsScanning = false;
             IsCleaning = false;
             ProgressText = string.Empty;
+            SetProgress(0, 0, string.Empty);
             RefreshDrive();
             RefreshTools();
         }
@@ -237,11 +313,44 @@ public sealed partial class DashboardViewModel : ObservableObject
             IsCleaning = true;
             IsScanning = false;
             StatusText = "Cleaning what is ticked...";
+
+            // What is ticked when cleaning starts is what this run is about to remove.
+            _bytesAtCleanStart = TotalReclaimableBytes;
         }
 
         string verb = progress.IsCleaning ? "Cleaning" : "Scanning";
         ProgressText = $"{verb} {progress.Label} · {progress.Finished} of {progress.Total} finished";
+        SetProgress(progress.Finished, progress.Total, $"{verb} {progress.Label}");
         RecomputeTotals();
+    }
+
+    private void SetProgress(int finished, int total, string step)
+    {
+        double fraction = total > 0 ? Math.Clamp((double)finished / total, 0, 1) : 0;
+        ProgressFraction = fraction;
+        ProgressRemaining = 1 - fraction;
+        ProgressCountText = total > 0 ? $"{finished} of {total}" : string.Empty;
+        ProgressStepText = step;
+    }
+
+    private void RebuildBreakdown()
+    {
+        var rows = Tools
+            .Where(t => t.IsIncluded && t.CanClean)
+            .Select(t => (t.Title, Bytes: t.SelectedBytes()))
+            .Where(t => t.Bytes > 0)
+            .OrderByDescending(t => t.Bytes)
+            .ToList();
+
+        long largest = rows.Count > 0 ? rows[0].Bytes : 1;
+
+        Breakdown.Clear();
+        foreach ((string title, long bytes) in rows)
+        {
+            Breakdown.Add(new BreakdownRowViewModel(title, ByteSizeFormatter.Format(bytes), (double)bytes / largest));
+        }
+
+        HasBreakdown = Breakdown.Count > 0;
     }
 
     private string Describe(DashboardRunResult result, DashboardRunMode mode)
@@ -407,6 +516,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         ReclaimableText = ByteSizeFormatter.Format(reclaimable);
         OnPropertyChanged(nameof(TotalReclaimableBytes));
         OnPropertyChanged(nameof(StartupSummaryText));
+        RebuildBreakdown();
 
         if (_drive is null)
         {

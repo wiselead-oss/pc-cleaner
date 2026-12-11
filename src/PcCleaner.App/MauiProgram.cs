@@ -85,6 +85,7 @@ public static class MauiProgram
         services.AddSingleton<IVolumeCatalog>(sp => new VolumeCatalog(sp.GetRequiredService<IVolumeSource>()));
         services.AddSingleton<ISettingsStore, PreferencesSettingsStore>();
         services.AddSingleton<ScanVolumeSettings>();
+        services.AddSingleton<CleanHistory>();
 
         // Platform-specific: where junk lives, how autostart works, how the trash/recycle bin works,
         // and how the OS asks the user to pick a folder.

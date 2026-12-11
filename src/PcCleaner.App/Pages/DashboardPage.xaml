@@ -85,25 +85,90 @@
                   Progress. "N of M tools finished" is a real fraction, so the dashboard is the one screen
                   that earns a determinate marker: one per tool in this run. The file count stays a count.
                 -->
-                <Border Style="{StaticResource ProgressPanel}" IsVisible="{Binding IsBusy}">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space4}">
-                        <HorizontalStackLayout Grid.Column="0" Spacing="5" VerticalOptions="Center"
-                                               BindableLayout.ItemsSource="{Binding RunSteps}">
+                <Border Style="{StaticResource ProgressPanel}" IsVisible="{Binding IsBusy}"
+                        SemanticProperties.Description="{Binding ProgressText}">
+                    <VerticalStackLayout Spacing="{StaticResource Space3}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                            <Label Grid.Column="0" Style="{StaticResource RowTitle}" Text="{Binding ProgressStepText}"
+                                   LineBreakMode="TailTruncation" />
+                            <Label Grid.Column="1" Style="{StaticResource ProgressText}" Text="{Binding ProgressCountText}" />
+                        </Grid>
+                        <!-- Tools finished out of tools in the run: a real fraction, so a real bar. -->
+                        <Border Style="{StaticResource ProgressTrack}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding ProgressFraction, Converter={StaticResource ShareToStarLengthConverter}}" />
+                                    <ColumnDefinition Width="{Binding ProgressRemaining, Converter={StaticResource ShareToStarLengthConverter}}" />
+                                </Grid.ColumnDefinitions>
+                                <BoxView Grid.Column="0" Style="{StaticResource ProgressFill}" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- The result of a clean, in the hero's voice: one number, then the running total. -->
+                <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" IsVisible="{Binding HasCleaned}">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Style="{StaticResource HeroNumber}" FontSize="28" Text="{Binding CleanedText}" />
+                        <Label Style="{StaticResource HeroCaption}" Text="{Binding SessionCleanedText}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--
+                  Where the space is. Bars are ranked and scaled to the largest tool, all in the one accent:
+                  length carries the data, so it reads without colour and never needs a legend.
+                -->
+                <VerticalStackLayout Spacing="{StaticResource Space3}" IsVisible="{Binding HasBreakdown}">
+                    <Label Style="{StaticResource Eyebrow}" Text="Where the space is" />
+                    <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Breakdown}" Spacing="{StaticResource Space3}">
                             <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="vm:DashboardToolViewModel">
-                                    <BoxView Style="{StaticResource StepMarker}">
-                                        <BoxView.Triggers>
-                                            <DataTrigger TargetType="BoxView" Binding="{Binding IsStepDone}" Value="True">
-                                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Signal}, Dark={StaticResource SignalDark}}" />
-                                            </DataTrigger>
-                                        </BoxView.Triggers>
-                                    </BoxView>
+                                <DataTemplate x:DataType="vm:BreakdownRowViewModel">
+                                    <Grid ColumnDefinitions="140,*,84" ColumnSpacing="{StaticResource Space3}"
+                                          SemanticProperties.Description="{Binding SizeText, StringFormat='{0} ticked'}">
+                                        <Label Grid.Column="0" Style="{StaticResource RowTitle}" Text="{Binding Title}"
+                                               VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        <Border Grid.Column="1" Style="{StaticResource ChartTrack}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="{Binding Share, Converter={StaticResource ShareToStarLengthConverter}}" />
+                                                    <ColumnDefinition Width="{Binding RestShare, Converter={StaticResource ShareToStarLengthConverter}}" />
+                                                </Grid.ColumnDefinitions>
+                                                <BoxView Grid.Column="0" Style="{StaticResource ChartFill}" />
+                                            </Grid>
+                                        </Border>
+                                        <Label Grid.Column="2" Style="{StaticResource MonoNumber}" Text="{Binding SizeText}"
+                                               HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- Cleaned over time: one column per recent clean, kept between launches. -->
+                <VerticalStackLayout Spacing="{StaticResource Space3}" IsVisible="{Binding HasHistory}">
+                    <Label Style="{StaticResource Eyebrow}" Text="Cleaned over time" />
+                    <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                        <HorizontalStackLayout BindableLayout.ItemsSource="{Binding HistoryBars}" Spacing="{StaticResource Space3}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HistoryBarViewModel">
+                                    <VerticalStackLayout Spacing="{StaticResource Space1}" WidthRequest="56"
+                                                         SemanticProperties.Description="{Binding Description}">
+                                        <Label Style="{StaticResource Caption}" Text="{Binding SizeText}"
+                                               HorizontalTextAlignment="Center" />
+                                        <Grid HeightRequest="96">
+                                            <BoxView Style="{StaticResource ChartFill}" HeightRequest="{Binding Height}"
+                                                     VerticalOptions="End" CornerRadius="3" />
+                                        </Grid>
+                                        <Label Style="{StaticResource Caption}" Text="{Binding Label}"
+                                               HorizontalTextAlignment="Center" />
+                                    </VerticalStackLayout>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </HorizontalStackLayout>
-                        <Label Grid.Column="1" Style="{StaticResource ProgressText}" Text="{Binding ProgressText}" />
-                    </Grid>
-                </Border>
+                    </Border>
+                </VerticalStackLayout>
 
                 <!-- What the last clean did, one line per tool, and anything that could not be done. -->
                 <VerticalStackLayout Spacing="{StaticResource Space2}" IsVisible="{Binding HasRunReport}">
