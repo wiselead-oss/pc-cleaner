@@ -68,6 +68,7 @@ public static class AppServices
         services.AddSingleton<IVolumeCatalog>(sp => new VolumeCatalog(sp.GetRequiredService<IVolumeSource>()));
         services.AddSingleton<ScanVolumeSettings>();
         services.AddSingleton<CleanHistory>();
+        services.AddSingleton<GeneralSettings>();
         services.AddSingleton<UpdateBannerViewModel>();
 
         // Cloud Drives and Developer are MAUI-only tools for now. The dashboard composes their view models, so

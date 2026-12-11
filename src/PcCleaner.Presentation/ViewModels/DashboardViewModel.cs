@@ -78,6 +78,8 @@ public sealed partial class DashboardViewModel : ObservableObject
     public partial string SessionCleanedText { get; set; } = string.Empty;
 
     private readonly CleanHistory _history;
+    private readonly GeneralSettings _general;
+    private bool _launchTasksRan;
 
     /// <summary>The "a new version is ready" banner. Checks once when the page first appears.</summary>
     public UpdateBannerViewModel Update { get; }
@@ -87,6 +89,33 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool HasHistory { get; set; }
+
+    /// <summary>
+    /// What the app does on its own the first time the dashboard appears: look for an update, and scan if the
+    /// person asked for that. Runs once per launch. A scan here deletes nothing.
+    /// </summary>
+    public async Task RunLaunchTasksAsync()
+    {
+        if (_launchTasksRan)
+        {
+            return;
+        }
+
+        _launchTasksRan = true;
+
+        if (_general.CheckUpdatesOnLaunch)
+        {
+            await Update.CheckOnceAsync();
+        }
+
+        if (_general.ScanOnLaunch && IsIdle)
+        {
+            await RunAsync(DashboardRunMode.ScanOnly);
+        }
+    }
+
+    /// <summary>Re-reads the saved cleans, for when the history was cleared in Settings.</summary>
+    public void ReloadHistory() => ShowHistory(_history.Read());
 
     private void ShowHistory(IReadOnlyList<CleanRecord> records)
     {
@@ -190,6 +219,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         DeveloperModeSettings developerMode,
         CleanHistory history,
         UpdateBannerViewModel update,
+        GeneralSettings general,
         IDialogService dialogs,
         JunkCleanupViewModel junk,
         DuplicateFinderViewModel duplicates,
@@ -204,6 +234,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         _developerMode = developerMode;
         _history = history;
         Update = update;
+        _general = general;
         _runner = new DashboardRunner(dialogs);
         ShowHistory(_history.Read());
         Junk = junk;

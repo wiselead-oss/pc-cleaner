@@ -19,6 +19,7 @@ public partial class DashboardPage : ContentPage
         base.OnAppearing();
         _viewModel.RefreshVolumes();
         _viewModel.RebuildTools();
-        await _viewModel.Update.CheckOnceAsync();
+        _viewModel.ReloadHistory();
+        await _viewModel.RunLaunchTasksAsync();
     }
 }

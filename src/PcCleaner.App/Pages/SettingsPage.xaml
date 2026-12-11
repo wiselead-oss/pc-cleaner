@@ -20,6 +20,41 @@
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="{StaticResource Space3}" MaximumWidthRequest="720" HorizontalOptions="Start">
 
+                <!-- What PC Cleaner does by itself when it opens. -->
+                <Label Style="{StaticResource Eyebrow}" Text="When PC Cleaner opens" />
+                <Border Style="{StaticResource RowCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                        <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
+                            <Label Style="{StaticResource RowTitle}" Text="Scan when PC Cleaner opens" />
+                            <Label Style="{StaticResource Caption}"
+                                   Text="Runs the same scan as Scan everything on the ticked tools. It deletes nothing, and it reads your disk each time, so it is off until you turn it on." />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding ScanOnLaunch}" VerticalOptions="Center"
+                                SemanticProperties.Description="Scan when PC Cleaner opens" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource RowCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                        <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
+                            <Label Style="{StaticResource RowTitle}" Text="Check for updates when PC Cleaner opens" />
+                            <Label Style="{StaticResource Caption}"
+                                   Text="Looks for a newer version and offers it on the dashboard. Nothing installs until you choose Update and restart." />
+                        </VerticalStackLayout>
+                        <Switch Grid.Column="1" IsToggled="{Binding CheckUpdatesOnLaunch}" VerticalOptions="Center"
+                                SemanticProperties.Description="Check for updates when PC Cleaner opens" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource RowCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                        <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
+                            <Label Style="{StaticResource RowTitle}" Text="Cleaning history" />
+                            <Label Style="{StaticResource Caption}"
+                                   Text="{Binding HistoryStatusText}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Clear history" Command="{Binding ClearHistoryCommand}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
                 <!--
                   Volumes to scan. Only the large-file and duplicate finders read this; junk sources are
                   fixed per-user locations and are not affected.

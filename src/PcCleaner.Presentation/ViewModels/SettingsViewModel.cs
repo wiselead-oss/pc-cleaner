@@ -14,6 +14,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly DevRootsSettings _devRoots;
     private readonly IFolderPickerService _folderPicker;
+    private readonly GeneralSettings _general;
+    private readonly CleanHistory _history;
 
     public ObservableCollection<VolumeChoiceViewModel> Volumes { get; } = [];
 
@@ -34,8 +36,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         DeveloperModeSettings developerMode,
         IDialogService dialogs,
         DevRootsSettings devRoots,
-        IFolderPickerService folderPicker)
+        IFolderPickerService folderPicker,
+        GeneralSettings general,
+        CleanHistory history)
     {
+        _general = general;
+        _history = history;
         _volumeSettings = volumeSettings;
         _developerMode = developerMode;
         _dialogs = dialogs;
@@ -108,6 +114,49 @@ public sealed partial class SettingsViewModel : ObservableObject
         _devRoots.SetRoots(DevRoots.Append(path));
         LoadDevRoots();
         return true;
+    }
+
+    /// <summary>Scan every ticked tool when PC Cleaner opens. A scan deletes nothing.</summary>
+    public bool ScanOnLaunch
+    {
+        get => _general.ScanOnLaunch;
+        set => _general.ScanOnLaunch = value;
+    }
+
+    /// <summary>Look for a newer version when PC Cleaner opens.</summary>
+    public bool CheckUpdatesOnLaunch
+    {
+        get => _general.CheckUpdatesOnLaunch;
+        set => _general.CheckUpdatesOnLaunch = value;
+    }
+
+    [ObservableProperty]
+    public partial string HistoryStatusText { get; set; } = "The cleans behind Cleaned over time on the dashboard.";
+
+    /// <summary>Forgets the cleans behind the dashboard's "Cleaned over time" chart.</summary>
+    [RelayCommand]
+    private async Task ClearHistoryAsync()
+    {
+        int count = _history.Read().Count;
+        if (count == 0)
+        {
+            HistoryStatusText = "There is no history to clear.";
+            return;
+        }
+
+        bool accepted = await _dialogs.ConfirmAsync(
+            title: "Clear cleaning history?",
+            message: $"This removes the {count} clean(s) shown in \"Cleaned over time\" on the dashboard. Your files are not affected.",
+            acceptText: "Clear history",
+            cancelText: "Keep it",
+            isDestructive: true,
+            details: null);
+
+        if (accepted)
+        {
+            _history.Clear();
+            HistoryStatusText = "History cleared.";
+        }
     }
 
     /// <summary>Two-way bound to the toggle. Only ever changed by the user.</summary>

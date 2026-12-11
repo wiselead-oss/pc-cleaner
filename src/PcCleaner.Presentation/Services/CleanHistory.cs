@@ -46,6 +46,9 @@ public sealed class CleanHistory
         return records;
     }
 
+    /// <summary>Forgets every recorded clean.</summary>
+    public void Clear() => _store.Set(Key, string.Empty);
+
     /// <summary>Adds a clean, keeping only the newest <see cref="MaxRecords"/>. A clean that removed nothing is not recorded.</summary>
     public IReadOnlyList<CleanRecord> Add(DateTimeOffset at, long bytes)
     {
