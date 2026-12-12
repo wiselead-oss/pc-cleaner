@@ -21,6 +21,9 @@ public sealed partial class DashboardToolViewModel : ObservableObject
 
     public required string Title { get; init; }
 
+    /// <summary>What the tool looks for, in plain words: "Temp files, browser caches and logs".</summary>
+    public string Checks { get; init; } = string.Empty;
+
     /// <summary>What a clean does to this tool's items, in a few words: "Deleted permanently".</summary>
     public required string Caption { get; init; }
 
@@ -61,6 +64,17 @@ public sealed partial class DashboardToolViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsStepDone { get; set; }
 
+    /// <summary>True while a run is reading or cleaning this tool, so its row can show it is the one being worked on.</summary>
+    [ObservableProperty]
+    public partial bool IsWorking { get; set; }
+
+    /// <summary>The tool's own live status while it works: "Scanning... 41,200 files scanned so far."</summary>
+    [ObservableProperty]
+    public partial string ActivityText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string WorkText { get; set; } = string.Empty;
+
     [ObservableProperty]
     public partial string SummaryText { get; set; } = "Not scanned yet";
 
@@ -84,6 +98,27 @@ public sealed partial class DashboardToolViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleExpanded() => IsExpanded = !IsExpanded;
+
+    /// <summary>Marks a tool that is part of the run but not reached yet.</summary>
+    public void MarkWaiting() => SummaryText = "Waiting";
+
+    public void BeginWork(string text)
+    {
+        WorkText = text;
+        ActivityText = string.Empty;
+        IsWorking = true;
+    }
+
+    /// <summary>Copies the tool's current status onto its row. Does nothing unless the tool is being worked on.</summary>
+    public void UpdateActivity()
+    {
+        if (IsWorking)
+        {
+            ActivityText = Outcome();
+        }
+    }
+
+    public void EndWork() => IsWorking = false;
 
     /// <summary>Rebuilds the parts from the tool. Called after a scan or a clean, when the tool's lists have changed.</summary>
     public void Rebuild()

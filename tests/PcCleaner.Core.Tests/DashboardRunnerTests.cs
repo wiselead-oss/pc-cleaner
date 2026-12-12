@@ -134,6 +134,33 @@ public class DashboardRunnerTests
     }
 
     [Fact]
+    public async Task CleanReviewed_AsksOnce_ThenCleansWithoutScanningAgain()
+    {
+        var dialogs = new FakeDialogs(answer: true);
+        FakeTool a = new(), b = new();
+
+        DashboardRunResult result = await new DashboardRunner(dialogs).RunAsync(
+            [a.Build("Junk"), b.Build("Duplicates")], DashboardRunMode.CleanReviewed, CancellationToken.None);
+
+        Assert.Equal(DashboardRunOutcome.Cleaned, result.Outcome);
+        Assert.Equal(1, dialogs.Asked);
+        Assert.Equal((0, 0), (a.Scans, b.Scans));
+        Assert.Equal((1, 1), (a.Cleans, b.Cleans));
+    }
+
+    [Fact]
+    public async Task CleanReviewed_Declined_CleansNothing()
+    {
+        FakeTool a = new();
+
+        DashboardRunResult result = await new DashboardRunner(new FakeDialogs(answer: false)).RunAsync(
+            [a.Build("Junk")], DashboardRunMode.CleanReviewed, CancellationToken.None);
+
+        Assert.Equal(DashboardRunOutcome.Declined, result.Outcome);
+        Assert.Equal(0, a.Cleans);
+    }
+
+    [Fact]
     public async Task UntickedTool_IsNeitherScannedNorCleaned()
     {
         FakeTool a = new(), b = new();

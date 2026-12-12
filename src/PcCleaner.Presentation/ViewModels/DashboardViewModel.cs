@@ -51,6 +51,61 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasBreakdown { get; set; }
 
+    /// <summary>The drive as a donut: in use, reclaimable, free.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ChartSlice> DriveSlices { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string DriveCenterText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string OccupiedPercentText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ReclaimablePercentText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string FreePercentText { get; set; } = string.Empty;
+
+    private static string FormatPercent(double share) =>
+        share <= 0 ? "0%" : share < 0.01 ? "<1%" : $"{Math.Round(share * 100):0}%";
+
+    /// <summary>What is ticked, split by tool, as a donut. Empty until something is ticked.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ChartSlice> BreakdownSlices { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string BreakdownTotalText { get; set; } = string.Empty;
+
+    /// <summary>The dial: how far through the run while busy, how much of the drive is free when idle.</summary>
+    [ObservableProperty]
+    public partial string BreakdownCaptionText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string DialSubtitleText { get; set; } = "How much of the drive is free";
+
+    [ObservableProperty]
+    public partial double DialFraction { get; set; }
+
+    [ObservableProperty]
+    public partial string DialText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string DialCaption { get; set; } = string.Empty;
+
+    /// <summary>Everything PC Cleaner has removed on this computer, from the saved history.</summary>
+    [ObservableProperty]
+    public partial string TotalCleanedText { get; set; } = "0 B";
+
+    [ObservableProperty]
+    public partial string CleansCountText { get; set; } = "No cleans yet";
+
+    [ObservableProperty]
+    public partial string LastCleanText { get; set; } = "Never";
+
+    [ObservableProperty]
+    public partial string LastCleanDetailText { get; set; } = "Nothing cleaned yet";
+
     /// <summary>How far through the run is, 0 to 1: tools finished out of tools in the run.</summary>
     [ObservableProperty]
     public partial double ProgressFraction { get; set; }
@@ -132,6 +187,26 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
 
         HasHistory = HistoryBars.Count > 0;
+
+        TotalCleanedText = ByteSizeFormatter.Format(records.Sum(r => r.Bytes));
+        CleansCountText = records.Count switch
+        {
+            0 => "No cleans yet",
+            1 => "1 clean",
+            _ => $"{records.Count} cleans",
+        };
+
+        if (records.Count == 0)
+        {
+            LastCleanText = "Never";
+            LastCleanDetailText = "Nothing cleaned yet";
+        }
+        else
+        {
+            CleanRecord last = records[^1];
+            LastCleanText = last.At.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture);
+            LastCleanDetailText = $"{ByteSizeFormatter.Format(last.Bytes)} removed";
+        }
     }
 
     private long _bytesAtCleanStart;
@@ -211,6 +286,22 @@ public sealed partial class DashboardViewModel : ObservableObject
             : $"{Startup.Items.Count(i => i.IsEnabled)} of {Startup.Items.Count} launch at login";
 
     private DriveSpace? _drive;
+    private bool _hasRun;
+
+    /// <summary>True before anything has been scanned: the page says what PC Cleaner will do instead of showing "0 B".</summary>
+    public bool ShowIntro => IsIdle && !_hasRun && TotalReclaimableBytes == 0;
+
+    /// <summary>True when a scan has left something ticked: the main button becomes "Clean 723 MB".</summary>
+    public bool HasReviewable => IsIdle && TotalReclaimableBytes > 0;
+
+    public bool ShowResultFigure => !ShowIntro;
+
+    public string CleanActionText => $"Clean {ReclaimableText}";
+
+    /// <summary>One line under the buttons, about what the buttons will do right now.</summary>
+    public string ActionNoteText => HasReviewable
+        ? "Cleaning asks once before it removes anything. Junk is deleted for good; duplicates and large files go to the Recycle Bin."
+        : "Scanning only looks. Nothing is removed until you say so.";
 
     public DashboardViewModel(
         IDriveSpaceReader driveSpaceReader,
@@ -273,6 +364,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     public long TotalReclaimableBytes =>
         Tools.Where(t => t.IsIncluded && t.CanClean).Sum(t => t.SelectedBytes());
 
+    /// <summary>Cleans what the last scan left ticked, after one confirmation, without reading the disk again.</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task CleanReviewedAsync() => RunAsync(DashboardRunMode.CleanReviewed);
+
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task ScanEverythingAsync() => RunAsync(DashboardRunMode.ScanOnly);
 
@@ -288,14 +383,20 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private async Task RunAsync(DashboardRunMode mode)
     {
-        IsScanning = true;
+        _hasRun = true;
+        IsScanning = mode != DashboardRunMode.CleanReviewed;
+        IsCleaning = mode == DashboardRunMode.CleanReviewed;
         RunReport.Clear();
         HasRunReport = false;
         HasCleaned = false;
         _bytesAtCleanStart = 0;
         SetProgress(0, 0, string.Empty);
         _runCts = new CancellationTokenSource();
-        StatusText = "Reading the ticked tools...";
+        StatusText = mode == DashboardRunMode.CleanReviewed ? "Cleaning what is ticked..." : "Reading the ticked tools...";
+        if (mode == DashboardRunMode.CleanReviewed)
+        {
+            _bytesAtCleanStart = TotalReclaimableBytes;
+        }
 
         RunSteps.Clear();
         foreach (DashboardToolViewModel tool in Tools.Where(t => t.IsIncluded))
@@ -332,6 +433,11 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
         finally
         {
+            foreach (DashboardToolViewModel tool in Tools)
+            {
+                tool.EndWork();
+            }
+
             IsScanning = false;
             IsCleaning = false;
             ProgressText = string.Empty;
@@ -367,6 +473,24 @@ public sealed partial class DashboardViewModel : ObservableObject
         ProgressRemaining = 1 - fraction;
         ProgressCountText = total > 0 ? $"{finished} of {total}" : string.Empty;
         ProgressStepText = step;
+        RefreshDial();
+    }
+
+    private void RefreshDial()
+    {
+        if (IsBusy)
+        {
+            DialFraction = ProgressFraction;
+            DialText = string.IsNullOrEmpty(ProgressCountText) ? "Starting" : ProgressCountText;
+            DialCaption = IsCleaning ? "tools cleaned" : "tools scanned";
+            DialSubtitleText = "How far through this run";
+            return;
+        }
+
+        DialSubtitleText = "How much of the drive is free";
+        DialFraction = _drive?.FreeShare ?? 0;
+        DialText = _drive is null ? string.Empty : FreeText;
+        DialCaption = _drive is null ? string.Empty : "free";
     }
 
     private void RebuildBreakdown()
@@ -379,13 +503,20 @@ public sealed partial class DashboardViewModel : ObservableObject
             .ToList();
 
         long largest = rows.Count > 0 ? rows[0].Bytes : 1;
+        long total = rows.Sum(r => r.Bytes);
 
         Breakdown.Clear();
+        var slices = new List<ChartSlice>();
         foreach ((string title, long bytes) in rows)
         {
-            Breakdown.Add(new BreakdownRowViewModel(title, ByteSizeFormatter.Format(bytes), (double)bytes / largest));
+            int tone = Breakdown.Count;
+            Breakdown.Add(new BreakdownRowViewModel(title, ByteSizeFormatter.Format(bytes), (double)bytes / largest, tone, FormatPercent((double)bytes / total)));
+            slices.Add(new ChartSlice((double)bytes / total, tone));
         }
 
+        BreakdownSlices = slices;
+        BreakdownTotalText = ByteSizeFormatter.Format(total);
+        BreakdownCaptionText = rows.Count > 0 ? "ticked" : string.Empty;
         HasBreakdown = Breakdown.Count > 0;
     }
 
@@ -429,10 +560,21 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     partial void OnIsCleaningChanged(bool value) => NotifyBusyChanged();
 
+    private void NotifyStageChanged()
+    {
+        OnPropertyChanged(nameof(ShowIntro));
+        OnPropertyChanged(nameof(HasReviewable));
+        OnPropertyChanged(nameof(ShowResultFigure));
+        OnPropertyChanged(nameof(CleanActionText));
+        OnPropertyChanged(nameof(ActionNoteText));
+    }
+
     private void NotifyBusyChanged()
     {
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(IsIdle));
+        NotifyStageChanged();
+        CleanReviewedCommand.NotifyCanExecuteChanged();
         ScanEverythingCommand.NotifyCanExecuteChanged();
         ScanAndCleanCommand.NotifyCanExecuteChanged();
         ScanAndAutoCleanCommand.NotifyCanExecuteChanged();
@@ -440,6 +582,16 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private void OnToolChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(JunkCleanupViewModel.StatusText))
+        {
+            foreach (DashboardToolViewModel tool in Tools)
+            {
+                tool.UpdateActivity();
+            }
+
+            return;
+        }
+
         if (e.PropertyName is nameof(JunkCleanupViewModel.SelectedBytes)
             or nameof(DuplicateFinderViewModel.ReclaimableBytesSelected)
             or nameof(JunkCleanupViewModel.HasScanned))
@@ -551,6 +703,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         long reclaimable = TotalReclaimableBytes;
         ReclaimableText = ByteSizeFormatter.Format(reclaimable);
         OnPropertyChanged(nameof(TotalReclaimableBytes));
+        NotifyStageChanged();
         OnPropertyChanged(nameof(StartupSummaryText));
         RebuildBreakdown();
 
@@ -565,6 +718,18 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         OccupiedText = ByteSizeFormatter.Format(Math.Max(0, _drive.UsedBytes - Math.Clamp(reclaimable, 0, _drive.UsedBytes)));
         FreeText = ByteSizeFormatter.Format(_drive.FreeBytes);
+
+        DriveSlices =
+        [
+            new ChartSlice(OccupiedShare, 0),
+            new ChartSlice(ReclaimableShare, 1),
+            new ChartSlice(FreeShare, 2),
+        ];
+        DriveCenterText = $"{Math.Round((1 - FreeShare) * 100):0}%";
+        OccupiedPercentText = FormatPercent(OccupiedShare);
+        ReclaimablePercentText = FormatPercent(ReclaimableShare);
+        FreePercentText = FormatPercent(FreeShare);
+        RefreshDial();
     }
 
     private DashboardToolViewModel Track(DashboardToolViewModel tool)
@@ -596,6 +761,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         Route = "junk",
         Title = "Junk Files",
+        Checks = "Temp files, browser caches and system logs",
         Caption = "Deleted permanently",
         Scan = () => Junk.ScanCommand.ExecuteAsync(null),
         Clean = Junk.CleanSelectedAsync,
@@ -631,6 +797,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         Route = "duplicates",
         Title = "Duplicates",
+        Checks = "Identical files kept in more than one place",
         Caption = "Moved to the Recycle Bin",
         Scan = () => Duplicates.ScanCommand.ExecuteAsync(null),
         Clean = Duplicates.CleanSelectedAsync,
@@ -665,6 +832,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         Route = "large",
         Title = "Large Files",
+        Checks = "Big files you may have forgotten about",
         Caption = "Moved to the Recycle Bin",
         Scan = () => LargeFiles.ScanCommand.ExecuteAsync(null),
         Clean = LargeFiles.CleanSelectedAsync,
@@ -692,6 +860,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         Route = "cloud",
         Title = "Cloud Drives",
+        Checks = "Synced files that can live in the cloud instead",
         Caption = "Made online-only, nothing deleted",
         Scan = () => Cloud.ScanCommand.ExecuteAsync(null),
         Clean = Cloud.CleanSelectedAsync,
@@ -716,6 +885,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         Route = "developer",
         Title = "Developer",
+        Checks = "Build output and package caches",
         Caption = "Pruned or deleted permanently",
         Scan = () => Developer.ScanCommand.ExecuteAsync(null),
         Clean = Developer.CleanSelectedAsync,
@@ -741,6 +911,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         Route = "startup",
         Title = "Startup",
+        Checks = "Apps that start when you sign in",
         Caption = "Read only, nothing to clean",
         CanClean = false,
         Scan = () => Startup.LoadCommand.ExecuteAsync(null),

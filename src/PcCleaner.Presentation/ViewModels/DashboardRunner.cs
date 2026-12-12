@@ -13,6 +13,9 @@ public enum DashboardRunMode
 
     /// <summary>Scans, then cleans what is ticked without asking. The only path in the app with no confirmation.</summary>
     ScanAndAutoClean,
+
+    /// <summary>Skips the scan and cleans what the last scan left ticked, after one confirmation.</summary>
+    CleanReviewed,
 }
 
 public enum DashboardRunOutcome
@@ -62,16 +65,20 @@ public sealed class DashboardRunner(IDialogService dialogs)
             return new DashboardRunResult(DashboardRunOutcome.NothingIncluded, problems, []);
         }
 
-        foreach (DashboardToolViewModel tool in included)
+        // A clean of results already on screen has nothing to read again.
+        IReadOnlyList<DashboardToolViewModel> toScan = mode == DashboardRunMode.CleanReviewed ? [] : included;
+
+        foreach (DashboardToolViewModel tool in toScan)
         {
             tool.IsStepDone = false;
+            tool.MarkWaiting();
         }
 
         // Sequential, not parallel. These are disk-bound walks over the same drives; running them at once
         // makes every one slower, and it would make "N of M finished" meaningless.
         var failedScans = new HashSet<DashboardToolViewModel>();
         int finished = 0;
-        foreach (DashboardToolViewModel tool in included)
+        foreach (DashboardToolViewModel tool in toScan)
         {
             if (cancellationToken.IsCancellationRequested)
             {
@@ -79,6 +86,8 @@ public sealed class DashboardRunner(IDialogService dialogs)
             }
 
             onProgress?.Invoke(new DashboardRunProgress(tool.Title, finished, included.Count, IsCleaning: false));
+
+            tool.BeginWork("Scanning...");
 
             try
             {
@@ -94,6 +103,7 @@ public sealed class DashboardRunner(IDialogService dialogs)
                 problems.Add($"{tool.Title} could not be scanned: {ex.Message}");
             }
 
+            tool.EndWork();
             tool.Rebuild();
             tool.IsStepDone = true;
             finished++;
@@ -120,7 +130,7 @@ public sealed class DashboardRunner(IDialogService dialogs)
             return new DashboardRunResult(DashboardRunOutcome.NothingToClean, problems, []);
         }
 
-        if (mode == DashboardRunMode.ScanAndClean && !await ConfirmAsync(cleanable))
+        if (mode is DashboardRunMode.ScanAndClean or DashboardRunMode.CleanReviewed && !await ConfirmAsync(cleanable))
         {
             return new DashboardRunResult(DashboardRunOutcome.Declined, problems, []);
         }
@@ -130,6 +140,8 @@ public sealed class DashboardRunner(IDialogService dialogs)
         foreach (DashboardToolViewModel tool in cleanable)
         {
             onProgress?.Invoke(new DashboardRunProgress(tool.Title, finished, cleanable.Count, IsCleaning: true));
+
+            tool.BeginWork("Cleaning...");
 
             try
             {
@@ -141,6 +153,7 @@ public sealed class DashboardRunner(IDialogService dialogs)
                 problems.Add($"{tool.Title} could not be cleaned: {ex.Message}");
             }
 
+            tool.EndWork();
             tool.Rebuild();
             finished++;
             onProgress?.Invoke(new DashboardRunProgress(tool.Title, finished, cleanable.Count, IsCleaning: true));

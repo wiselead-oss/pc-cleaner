@@ -192,6 +192,10 @@
         <ShellContent ContentTemplate="{DataTemplate pages:DashboardPage}" />
     </controls:IconFlyoutItem>
 
+    <controls:IconFlyoutItem Title="Storage" Route="storage" IconData="{StaticResource IconStorage}">
+        <ShellContent ContentTemplate="{DataTemplate pages:StoragePage}" />
+    </controls:IconFlyoutItem>
+
     <controls:IconFlyoutItem Title="Junk Files" Route="junk" IconData="{StaticResource IconJunk}">
         <ShellContent ContentTemplate="{DataTemplate pages:JunkCleanupPage}" />
     </controls:IconFlyoutItem>

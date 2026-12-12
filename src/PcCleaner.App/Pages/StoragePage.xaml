@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:PcCleaner.Presentation.ViewModels;assembly=PcCleaner.Presentation"
+             xmlns:controls="clr-namespace:PcCleaner.App.Controls"
+             x:Class="PcCleaner.App.Pages.StoragePage"
+             x:DataType="vm:StorageViewModel"
+             Title="Storage"
+             Shell.NavBarIsVisible="False">
+
+    <ContentPage.Resources>
+        <!-- One bar: a label, a bar scaled to the largest row in the chart, the size and its share. -->
+        <DataTemplate x:Key="BarRow" x:DataType="vm:StorageRowViewModel">
+            <Grid ColumnDefinitions="130,*,70,38" ColumnSpacing="{StaticResource Space2}"
+                  SemanticProperties.Description="{Binding DetailText}">
+                <Label Grid.Column="0" Style="{StaticResource Caption}" Text="{Binding Label}"
+                       LineBreakMode="MiddleTruncation" VerticalOptions="Center" />
+                <Border Grid.Column="1" Style="{StaticResource ChartTrack}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{Binding Share, Converter={StaticResource ShareToStarLengthConverter}}" />
+                            <ColumnDefinition Width="{Binding RestShare, Converter={StaticResource ShareToStarLengthConverter}}" />
+                        </Grid.ColumnDefinitions>
+                        <BoxView Grid.Column="0" Style="{StaticResource ChartFill}" />
+                    </Grid>
+                </Border>
+                <Label Grid.Column="2" Style="{StaticResource MonoNumber}" Text="{Binding SizeText}"
+                       HorizontalTextAlignment="End" VerticalOptions="Center" />
+                <Label Grid.Column="3" Style="{StaticResource Caption}" Text="{Binding PercentText}"
+                       HorizontalTextAlignment="End" VerticalOptions="Center" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- A folder bar, with a way to open the folder. -->
+        <DataTemplate x:Key="FolderRow" x:DataType="vm:StorageRowViewModel">
+            <Grid ColumnDefinitions="130,*,70,38,Auto" ColumnSpacing="{StaticResource Space2}"
+                  SemanticProperties.Description="{Binding DetailText}">
+                <Label Grid.Column="0" Style="{StaticResource Caption}" Text="{Binding Label}"
+                       LineBreakMode="MiddleTruncation" VerticalOptions="Center" />
+                <Border Grid.Column="1" Style="{StaticResource ChartTrack}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{Binding Share, Converter={StaticResource ShareToStarLengthConverter}}" />
+                            <ColumnDefinition Width="{Binding RestShare, Converter={StaticResource ShareToStarLengthConverter}}" />
+                        </Grid.ColumnDefinitions>
+                        <BoxView Grid.Column="0" Style="{StaticResource ChartFill}" />
+                    </Grid>
+                </Border>
+                <Label Grid.Column="2" Style="{StaticResource MonoNumber}" Text="{Binding SizeText}"
+                       HorizontalTextAlignment="End" VerticalOptions="Center" />
+                <Label Grid.Column="3" Style="{StaticResource Caption}" Text="{Binding PercentText}"
+                       HorizontalTextAlignment="End" VerticalOptions="Center" />
+                <Button Grid.Column="4" Text="Open" Style="{StaticResource InlineButton}" VerticalOptions="Center"
+                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StorageViewModel}}, Path=OpenFolderCommand}"
+                        CommandParameter="{Binding OpenPath}" />
+            </Grid>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid>
+        <Grid RowDefinitions="Auto,*,Auto" Padding="{StaticResource PagePadding}" RowSpacing="{StaticResource Space4}">
+
+            <VerticalStackLayout Grid.Row="0" Spacing="2">
+                <Label Style="{StaticResource Eyebrow}" Text="What is using the space" />
+                <Label Style="{StaticResource HeroNumber}" Text="{Binding TotalText}" IsVisible="{Binding HasReport}" />
+                <Label Style="{StaticResource HeroNumber}" FontSize="30" Text="Find out what is using your space"
+                       IsVisible="{Binding HasReport, Converter={StaticResource InvertedBoolConverter}}" />
+                <Label Style="{StaticResource HeroCaption}" Text="{Binding StatusText}" />
+            </VerticalStackLayout>
+
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Spacing="{StaticResource Space5}">
+
+                    <!-- Before the first read. -->
+                    <VerticalStackLayout Spacing="{StaticResource Space2}" IsVisible="{Binding ShowEmpty}"
+                                         Padding="0,24">
+                        <Path Data="{StaticResource IconStorage}"
+                              Stroke="{AppThemeBinding Light={StaticResource InkMuted}, Dark={StaticResource InkMutedDark}}"
+                              StrokeThickness="1.5" Aspect="Uniform" HeightRequest="32" WidthRequest="32" HorizontalOptions="Start" />
+                        <Label Style="{StaticResource RowTitle}" Text="Nothing read yet" />
+                        <Label Style="{StaticResource Caption}"
+                               Text="Analyze reads the size, type and date of every file on this drive. It never opens a file and never deletes anything, so files that live only in your cloud drive are not downloaded." />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="{StaticResource Space5}" IsVisible="{Binding HasReport}">
+
+                        <!-- By file type. The legend rows are also the filter: tap one or several. -->
+                        <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space5}">
+                                <VerticalStackLayout Grid.Column="0" Spacing="{StaticResource Space2}">
+                                    <Label Style="{StaticResource RowTitle}" Text="By file type" />
+                                    <controls:ChartView Kind="Donut" CategoryColors="True" Thickness="26" HeightRequest="220" WidthRequest="220"
+                                                        Slices="{Binding CategorySlices}" CenterText="{Binding TotalText}" CenterCaption="counted" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="{StaticResource Space2}" VerticalOptions="Center">
+                                    <Label Style="{StaticResource Caption}" Text="Tap a type to see only that. Tap several to combine them." />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Categories}" Spacing="4">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CategoryRowViewModel">
+                                                <Border Style="{StaticResource Card}" Padding="10,7">
+                                                    <Border.Triggers>
+                                                        <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Signal}, Dark={StaticResource SignalDark}}" />
+                                                            <Setter Property="StrokeThickness" Value="2" />
+                                                        </DataTrigger>
+                                                    </Border.Triggers>
+                                                    <Border.GestureRecognizers>
+                                                        <TapGestureRecognizer
+                                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StorageViewModel}}, Path=ToggleCategoryCommand}"
+                                                            CommandParameter="{Binding .}" />
+                                                    </Border.GestureRecognizers>
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,38" ColumnSpacing="{StaticResource Space3}"
+                                                          SemanticProperties.Description="{Binding Title}"
+                                                          SemanticProperties.Hint="Tap to filter the charts to this type">
+                                                        <BoxView Grid.Column="0" Style="{StaticResource LegendSwatch}" VerticalOptions="Center"
+                                                                 BackgroundColor="{Binding ColorHex}" />
+                                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                                            <Label Style="{StaticResource RowTitle}" Text="{Binding Title}" />
+                                                            <Label Style="{StaticResource Caption}" Text="{Binding Hint}" />
+                                                        </VerticalStackLayout>
+                                                        <Label Grid.Column="2" Style="{StaticResource Caption}" Text="{Binding FilesText}" VerticalOptions="Center" />
+                                                        <Label Grid.Column="3" Style="{StaticResource MonoNumber}" Text="{Binding SizeText}"
+                                                               HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                                        <Label Grid.Column="4" Style="{StaticResource Caption}" Text="{Binding PercentText}"
+                                                               HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+
+                        <Label Style="{StaticResource Caption}" Text="{Binding CoverageText}" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding CloudNoteText}" IsVisible="{Binding HasCloudNote}" />
+
+                        <!-- What the filter is showing, and a way out of it. -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space3}">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Style="{StaticResource Eyebrow}" Text="Showing" />
+                                <Label Style="{StaticResource RowTitle}" Text="{Binding FilterTitleText}" LineBreakMode="TailTruncation" />
+                                <Label Style="{StaticResource Caption}" Text="{Binding FilterTotalText}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="Show everything" Style="{StaticResource InlineButton}"
+                                    Command="{Binding ClearFilterCommand}" IsVisible="{Binding HasFilter}" VerticalOptions="End" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space3}" RowSpacing="{StaticResource Space3}">
+                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                                <VerticalStackLayout Spacing="{StaticResource Space3}">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Style="{StaticResource RowTitle}" Text="Biggest folders" />
+                                        <Label Style="{StaticResource Caption}" Text="Where the files sit" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Folders}"
+                                                         BindableLayout.ItemTemplate="{StaticResource FolderRow}" Spacing="8" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                                <VerticalStackLayout Spacing="{StaticResource Space3}">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Style="{StaticResource RowTitle}" Text="Top file types" />
+                                        <Label Style="{StaticResource Caption}" Text="By extension" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Extensions}"
+                                                         BindableLayout.ItemTemplate="{StaticResource BarRow}" Spacing="8" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                                <VerticalStackLayout Spacing="{StaticResource Space3}">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Style="{StaticResource RowTitle}" Text="By age" />
+                                        <Label Style="{StaticResource Caption}" Text="When each file was last changed" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Ages}"
+                                                         BindableLayout.ItemTemplate="{StaticResource BarRow}" Spacing="8" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Padding="{StaticResource RowPadding}">
+                                <VerticalStackLayout Spacing="{StaticResource Space3}">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Style="{StaticResource RowTitle}" Text="By file size" />
+                                        <Label Style="{StaticResource Caption}" Text="A few huge files, or many small ones" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Sizes}"
+                                                         BindableLayout.ItemTemplate="{StaticResource BarRow}" Spacing="8" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+
+                        <!-- The biggest files in this view, and what can be done about them. -->
+                        <Border Style="{StaticResource Card}" Padding="{StaticResource RowPadding}" IsVisible="{Binding HasFiles}">
+                            <VerticalStackLayout Spacing="{StaticResource Space3}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space3}">
+                                    <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                        <Label Style="{StaticResource RowTitle}" Text="Biggest files" />
+                                        <Label Style="{StaticResource Caption}" Text="{Binding SelectionText}" />
+                                    </VerticalStackLayout>
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="{StaticResource Space2}" VerticalOptions="Center">
+                                        <Button Text="Open Disk Cleanup" Command="{Binding OpenDiskCleanupCommand}" IsVisible="{Binding HasWindowsUpdateFiles}" />
+                                        <Button Text="Move to Recycle Bin" Command="{Binding TrashSelectedCommand}" />
+                                        <Button Text="Delete permanently" Style="{StaticResource DangerButton}" Command="{Binding DeleteSelectedCommand}" />
+                                    </HorizontalStackLayout>
+                                </Grid>
+                                <Label Style="{StaticResource HeroCaption}" Text="{Binding ActionStatusText}" IsVisible="{Binding HasActionStatus}" />
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Files}" Spacing="6">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:StorageFileViewModel">
+                                            <Grid ColumnDefinitions="28,*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space3}">
+                                                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsVisible="{Binding CanSelect}" VerticalOptions="Center"
+                                                          SemanticProperties.Description="{Binding Name, StringFormat='Select {0}'}" />
+                                                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                                    <Label Style="{StaticResource RowTitle}" Text="{Binding Name}" LineBreakMode="MiddleTruncation" />
+                                                    <Label Style="{StaticResource Caption}" Text="{Binding FolderText}" LineBreakMode="MiddleTruncation" />
+                                                    <Label Style="{StaticResource Caption}" Text="{Binding NoteText}" IsVisible="{Binding HasNote}"
+                                                           TextColor="{AppThemeBinding Light={StaticResource Signal}, Dark={StaticResource SignalDark}}" />
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="2" Style="{StaticResource Caption}" Text="{Binding ModifiedText}" VerticalOptions="Center" />
+                                                <Label Grid.Column="3" Style="{StaticResource MonoNumber}" Text="{Binding SizeText}" VerticalOptions="Center" />
+                                                <Button Grid.Column="4" Text="Shrink" Style="{StaticResource InlineButton}" IsVisible="{Binding IsVirtualDisk}"
+                                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StorageViewModel}}, Path=ShrinkDiskCommand}"
+                                                        CommandParameter="{Binding .}" VerticalOptions="Center" />
+                                                <Button Grid.Column="5" Text="Show in folder" Style="{StaticResource InlineButton}" VerticalOptions="Center"
+                                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StorageViewModel}}, Path=RevealFileCommand}"
+                                                        CommandParameter="{Binding .}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <HorizontalStackLayout Grid.Row="2" Spacing="{StaticResource Space3}">
+                <Button Text="Analyze this drive" Style="{StaticResource PrimaryButton}" Command="{Binding AnalyzeCommand}" />
+                <Button Text="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsScanning}" />
+                <ActivityIndicator IsRunning="{Binding IsScanning}" IsVisible="{Binding IsScanning}"
+                                   HeightRequest="18" WidthRequest="18" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+        </Grid>
+
+        <controls:DialogHost />
+    </Grid>
+</ContentPage>

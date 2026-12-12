@@ -74,6 +74,10 @@ public static class MauiProgram
     {
         // Cross-platform: pure System.IO logic, identical on every OS.
         services.AddSingleton<ILargeFileScanner, LargeFileScanner>();
+        services.AddSingleton<IStorageAnalyzer, StorageAnalyzer>();
+        services.AddSingleton<IFilePurger, PcCleaner.Core.Trash.FilePurger>();
+        services.AddSingleton<ISystemShell, SystemShell>();
+        services.AddSingleton<IVirtualDiskShrinker, VirtualDiskShrinker>();
         services.AddSingleton<IDuplicateFileScanner, DuplicateFileScanner>();
         services.AddSingleton<IJunkCleaner, JunkCleaner>();
         services.AddSingleton<IDriveSpaceReader, DriveSpaceReader>();
@@ -156,6 +160,7 @@ public static class MauiProgram
         services.AddSingleton<LargeFilesViewModel>();
         services.AddSingleton<StartupManagerViewModel>();
         services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<StorageViewModel>();
 
         // The shell and its theme switcher live for the life of the app, so the selected segment stays
         // correct without having to be re-read every time a page changes.
@@ -167,6 +172,7 @@ public static class MauiProgram
         services.AddSingleton<AppShell>();
 
         services.AddTransient<DashboardPage>();
+        services.AddTransient<StoragePage>();
         services.AddTransient<JunkCleanupPage>();
         services.AddTransient<DuplicateFinderPage>();
         services.AddTransient<LargeFilesPage>();

@@ -38,6 +38,9 @@
     <PathGeometry x:Key="IconCloud" Figures="M6,14.5 A3.5,3.5 0 0 1 5.6,7.5 A4.5,4.5 0 0 1 14.2,6.8 A3.8,3.8 0 0 1 14.5,14.5 M10,10 L10,17.5 M7.8,15.3 L10,17.5 L12.2,15.3" />
 
     <!-- Circle drawn as two half-arcs so the sweep direction is unambiguous. -->
+    <!-- Storage: a pie with a slice pulled out. -->
+    <PathGeometry x:Key="IconStorage" Figures="M10,10 L10,2.5 A7.5,7.5 0 1 0 17.5,10 Z M12.4,2.9 A7.5,7.5 0 0 1 17.1,7.6 L12.4,7.6 Z" />
+
     <PathGeometry x:Key="IconAbout" Figures="M2.8,10 A7.2,7.2 0 0 1 17.2,10 A7.2,7.2 0 0 1 2.8,10 M10,9.2 L10,13.6 M10,6.4 L10,7" />
 
     <!-- Angle brackets around a slash: code, for the Developer page. -->
